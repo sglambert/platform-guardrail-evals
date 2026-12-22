@@ -4,22 +4,21 @@ Small eval harness for testing whether an LLM can write code that follows platfo
 
 ## What's here
 
-- `platform_sdk/` — the platform SDK (HTTP/DB helpers) plus default lint rules.
-- `main.py` — runs a coding task, checks the result with guardrails, and gives feedback back to the model.
-- `guardrails.py` — runs Ruff and Semgrep against generated code.
-- `chat.py` — small client for calling the local model API.
-- `tasks.py` — eval tasks/prompts.
-- `helpers.py` — helper to extract Python code from model output.
-- `evals.py` — `Evals` class that runs the eval loop.
-- `tmp/` — sandbox where generated `solution.py` is written (ignored by git).
+- `platform_sdk/` — installable SDK package (HTTP/DB helpers), guardrails runner, and default lint rules.
+- `eval_harness/` — local package for the eval loop (`evals.py`, `chat.py`, `tasks.py`, `helpers.py`).
+- `main.py` — thin entrypoint that runs the eval harness.
+- `ruff.toml` / `semgrep.yaml` — editable project rule config (seeded from the SDK defaults).
+- `tmp/` — sandbox where generated `solution.py` is written (ignored by git). Per-turn logs are appended to `tmp/eval_log.jsonl`.
 
 ## Setup
 
 ```sh
+python3 -m venv .venv
+source .venv/bin/activate
 python3 -m pip install -e ".[dev]"
 ```
 
-This installs the SDK and the lint tools (`ruff`, `semgrep`, `pytest`).
+This installs the SDK and the lint and testing tools (`ruff`, `semgrep`, `pytest`).
 
 ## Add the default rules to a project
 

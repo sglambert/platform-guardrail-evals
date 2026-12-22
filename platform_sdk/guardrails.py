@@ -3,16 +3,11 @@ import subprocess
 import json
 
 
-WORKSPACE = Path(__file__).parent.resolve()
+WORKSPACE = Path(__file__).resolve().parent.parent
 
 
 def _packaged_rules_dir() -> Path:
-    try:
-        import platform_sdk
-
-        return Path(platform_sdk.__file__).resolve().parent / "rules"
-    except Exception:
-        return Path(__file__).resolve().parent / "platform_sdk" / "rules"
+    return Path(__file__).resolve().parent / "rules"
 
 
 def _resolve_config(name: str, config_root: Path) -> Path:

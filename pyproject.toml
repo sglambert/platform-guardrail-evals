@@ -22,6 +22,7 @@ platform-sdk = "platform_sdk.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["platform_sdk*"]
+exclude = ["eval_harness*"]
 
 [tool.setuptools.package-data]
 platform_sdk = ["rules/*.toml", "rules/*.yaml"]

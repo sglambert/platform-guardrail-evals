@@ -30,3 +30,13 @@ data = client.get("/users")
 ```
 
 Use the SDK instead of raw `requests`/`urllib` calls so code passes the platform checks.
+
+## Guardrails
+
+```python
+from platform_sdk.guardrails import Guardrails
+
+g = Guardrails()  # uses ./ruff.toml and ./semgrep.yaml, falls back to packaged defaults
+g.run(Path("tmp/solution.py"))
+print(g.errors)
+```
