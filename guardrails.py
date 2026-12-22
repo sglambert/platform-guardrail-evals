@@ -5,16 +5,37 @@ import json
 
 WORKSPACE = Path(__file__).parent.resolve()
 
+
+def _packaged_rules_dir() -> Path:
+    try:
+        import platform_sdk
+
+        return Path(platform_sdk.__file__).resolve().parent / "rules"
+    except Exception:
+        return Path(__file__).resolve().parent / "platform_sdk" / "rules"
+
+
+def _resolve_config(name: str, config_root: Path) -> Path:
+    candidate = config_root / name
+    if candidate.exists():
+        return candidate
+    packaged = _packaged_rules_dir() / name
+    if packaged.exists():
+        return packaged
+    return candidate
+
+
 class Guardrails:
 
-    def __init__(self):
+    def __init__(self, config_root: Path | None = None):
         self.errors: list = []
+        self.config_root = Path(config_root) if config_root else WORKSPACE
 
     def run(self, code_path: Path) -> None:
-        # Run ruff
+        ruff_config = _resolve_config("ruff.toml", self.config_root)
         ruff = subprocess.run(
             [
-                "ruff", "check", "--config", str(WORKSPACE / "ruff.toml"),
+                "ruff", "check", "--config", str(ruff_config),
                 "--output-format=json", str(code_path)
             ],
             capture_output=True,
@@ -25,10 +46,10 @@ class Guardrails:
                 line = item.get("location", {}).get("row", "?")
                 self.errors.append(f"[Ruff {item['code']}] Line {line}: {item['message']}")
 
-        # Run Semgrep
+        semgrep_config = _resolve_config("semgrep.yaml", self.config_root)
         sg = subprocess.run(
             [
-                "semgrep", "--config", str(WORKSPACE / "semgrep.yaml"),
+                "semgrep", "--config", str(semgrep_config),
                 "--json", "--quiet", str(code_path)
             ],
             capture_output=True,

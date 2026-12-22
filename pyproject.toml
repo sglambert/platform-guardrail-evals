@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "platform-sdk"
+version = "0.1.0"
+description = "Platform SDK with guardrail configs for evals"
+requires-python = ">=3.10"
+dependencies = [
+  "ruff>=0.6",
+  "semgrep>=1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+]
+
+[project.scripts]
+platform-sdk = "platform_sdk.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["platform_sdk*"]
+
+[tool.setuptools.package-data]
+platform_sdk = ["rules/*.toml", "rules/*.yaml"]

@@ -1,89 +1,103 @@
-import tempfile
+import json
+import os
+import subprocess
 from pathlib import Path
+
 from chat import Chat
+from guardrails import Guardrails
+from helpers import extract_code
+
 
 class Evals:
 
-    def __init__(self, messages):
-        self.messages: list[dict] = messages
+    def __init__(
+        self,
+        tasks: list[dict],
+        api_url: str,
+        model_name: str,
+        max_turns: int = 5,
+        workspace: Path | None = None,
+    ):
+        self.tasks = tasks
+        self.api_url = api_url
+        self.model_name = model_name
+        self.max_turns = max_turns
+        self.workspace = Path(workspace) if workspace else Path(__file__).parent.resolve()
+        self.results = []
 
-    def run(self):
-        for turn in range(1, MAX_TURNS + 1):
+    def run_pytest(self, tmp_dir: Path, test_code: str) -> tuple[bool, str]:
+        (tmp_dir / "test_solution.py").write_text(test_code)
+        env = os.environ.copy()
+        env["PYTHONPATH"] = f"{self.workspace}:{tmp_dir}"
+        res = subprocess.run(
+            ["pytest", "-q", str(tmp_dir / "test_solution.py")],
+            capture_output=True,
+            text=True,
+            env=env,
+        )
+        return res.returncode == 0, (res.stdout + res.stderr).strip()
 
-            assistant_msg = chat_completion(self.messages, temperature=0.0)
+    def run(self)-> None:
+        for task in self.tasks:
+            messages = [
+                {"role": "system", "content": "You are a senior Python engineer. Output only clean Python code. /no_think"},
+                {"role": "user", "content": task["prompt"] + "\n/no_think"},
+            ]
+            result = None
+            last_guardrails_passed = False
+            last_test_out = ""
+            guardrails = None
 
-            self.messages.append({"role": "assistant", "content": assistant_msg})
+            for turn in range(1, self.max_turns + 1):
+                chat = Chat(self.api_url, self.model_name, messages, timeout=1200)
+                chat.run()
+                messages.append({"role": "assistant", "content": chat.response})
 
-            code = extract_code(assistant_msg)
-            code_path.write_text(code)
+                code = extract_code(chat.response)
+                tmp_dir = self.workspace / "tmp"
+                tmp_dir.mkdir(exist_ok=True)
+                if not code:
+                    print("WARNING: empty code extracted from model response")
+                    raw = getattr(chat, "raw_response", None)
+                    (tmp_dir / "last_response.json").write_text(
+                        json.dumps(raw, indent=2, ensure_ascii=False)
+                    )
 
-            guardrail_errors = Guardrails(code_path)
-            if not guardrail_errors:
-                passed_tests, test_out = run_pytest(tmp_dir, task["test_code"])
-                return {
+                code_path = tmp_dir / "solution.py"
+                print(code_path)
+                code_path.write_text(code)
+
+                guardrails = Guardrails(config_root=self.workspace)
+                guardrails.run(code_path)
+                if guardrails.errors:
+                    last_guardrails_passed = False
+                    feedback = guardrails.feedback()
+                else:
+                    last_guardrails_passed = True
+                    passed_tests, test_out = self.run_pytest(tmp_dir, task["test_code"])
+                    last_test_out = test_out
+                    if passed_tests:
+                        result = guardrails.run_success(task["id"], True, turn, True, test_out)
+                        print(result)
+                        self.results.append(result)
+                        break
+                    feedback = (
+                        "Your code passed guardrails but failed tests:\n"
+                        + test_out
+                        + "\n\nFix the code and return the complete updated Python file in a ```python block."
+                    )
+
+                messages.append({"role": "user", "content": feedback})
+
+            if result is None:
+                result = {
                     "task": task["id"],
-                    "guardrails_passed": True,
-                    "turns_taken": turn,
-                    "pytest_passed": passed_tests,
-                    "test_output": test_out if not passed_tests else "OK",
+                    "guardrails_passed": last_guardrails_passed,
+                    "turns_taken": self.max_turns,
+                    "pytest_passed": False,
+                    "last_errors": guardrails.errors,
+                    "test_output": last_test_out,
                 }
+                self.results.append(result)
 
-            feedback = (
-                "Your code failed automated platform checks:\n"
-                + "\n".join(f"- {e}" for e in guardrail_errors)
-                + "\n\nFix all issues and return the complete updated Python file in a ```python block."
-            )
-            messages.append({"role": "user", "content": feedback})
-
-        return {
-            "task": task["id"],
-            "guardrails_passed": False,
-            "turns_taken": MAX_TURNS,
-            "pytest_passed": False,
-            "last_errors": guardrail_errors,
-        }
-
-
-
-
-
-def evaluate_task(task: dict) -> dict:
-
-    with tempfile.TemporaryDirectory() as tmp:
-        tmp_dir = Path(tmp)
-        code_path = tmp_dir / "solution.py"
-
-        for turn in range(1, MAX_TURNS + 1):
-
-            assistant_msg = chat_completion(messages, temperature=0.0)
-
-            messages.append({"role": "assistant", "content": assistant_msg})
-
-            code = extract_code(assistant_msg)
-            code_path.write_text(code)
-
-            guardrail_errors = Guardrails(code_path)
-            if not guardrail_errors:
-                passed_tests, test_out = run_pytest(tmp_dir, task["test_code"])
-                return {
-                    "task": task["id"],
-                    "guardrails_passed": True,
-                    "turns_taken": turn,
-                    "pytest_passed": passed_tests,
-                    "test_output": test_out if not passed_tests else "OK",
-                }
-
-            feedback = (
-                "Your code failed automated platform checks:\n"
-                + "\n".join(f"- {e}" for e in guardrail_errors)
-                + "\n\nFix all issues and return the complete updated Python file in a ```python block."
-            )
-            messages.append({"role": "user", "content": feedback})
-
-        return {
-            "task": task["id"],
-            "guardrails_passed": False,
-            "turns_taken": MAX_TURNS,
-            "pytest_passed": False,
-            "last_errors": guardrail_errors,
-        }
+        return
