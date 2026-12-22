@@ -1,0 +1,19 @@
+rules:
+  - id: no-linter-suppressions
+    pattern-regex: "#\\s*(noqa|nosemgrep|type:\\s*ignore)"
+    message: "Do not suppress linter or Semgrep rules. Refactor the code to use platform_sdk."
+    languages: [python]
+    severity: ERROR
+
+  - id: no-raw-sql-strings
+    pattern-regex: "(?i)(SELECT|INSERT INTO|UPDATE|DELETE FROM)\\s+.*(FROM|INTO|SET|WHERE)"
+    message: "Raw SQL queries are banned. Use 'get_db_session().query_model(...)' from platform_sdk.db."
+    languages: [python]
+    severity: ERROR
+
+  - id: require-platform-client-usage
+    patterns:
+      - pattern: urllib.request.urlopen(...)
+    message: "Direct urllib calls are banned. Use 'PlatformClient().get(...)' from platform_sdk.http."
+    languages: [python]
+    severity: ERROR

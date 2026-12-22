@@ -1,0 +1,7 @@
+[lint]
+select = ["E", "F", "I", "TID251"]
+
+[lint.flake8-tidy-imports.banned-api]
+"requests" = { msg = "Do not import 'requests'. Use 'from platform_sdk.http import PlatformClient' instead." }
+"httpx" = { msg = "Do not import 'httpx'. Use 'from platform_sdk.http import PlatformClient' instead." }
+"sqlite3" = { msg = "Do not import 'sqlite3'. Use 'from platform_sdk.db import get_db_session' instead." }
