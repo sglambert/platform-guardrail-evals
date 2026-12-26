@@ -14,7 +14,7 @@ Small eval harness for testing whether an LLM can write code that follows platfo
 
 ```sh
 python3 -m venv .venv
-source .venv/bin/activate
+source .venv/bin/activate.fish # fish shell
 python3 -m pip install -e ".[dev]"
 ```
 
