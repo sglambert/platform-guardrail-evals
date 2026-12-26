@@ -26,3 +26,7 @@ exclude = ["eval_harness*"]
 
 [tool.setuptools.package-data]
 platform_sdk = ["rules/*.toml", "rules/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

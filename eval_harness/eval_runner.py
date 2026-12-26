@@ -1,15 +1,16 @@
 import json
-import os
-import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
-from eval_harness.chat import Chat
-from eval_harness.helpers import extract_code
+from eval_harness.code_extractor import MarkdownCodeExtractor
+from eval_harness.logger import JsonlRunLogger
+from eval_harness.model_client import ChatModelClient
+from eval_harness.test_runner import PytestRunner
 from platform_sdk.guardrails import Guardrails
 
 
-class Evals:
+class EvalRunner:
+    """Runs the eval loop by coordinating the model, checks, tests, and logging."""
 
     def __init__(
         self,
@@ -19,6 +20,11 @@ class Evals:
         max_turns: int = 5,
         workspace: Path | None = None,
         log_path: Path | str | None = None,
+        model_client=None,
+        code_extractor=None,
+        guardrails=None,
+        test_runner=None,
+        logger=None,
     ):
         self.tasks = tasks
         self.api_url = api_url
@@ -26,24 +32,12 @@ class Evals:
         self.max_turns = max_turns
         self.workspace = Path(workspace) if workspace else Path.cwd()
         self.log_path = Path(log_path) if log_path else self.workspace / "tmp" / "eval_log.jsonl"
+        self.model_client = model_client or ChatModelClient(api_url, model_name, timeout=1200)
+        self.code_extractor = code_extractor or MarkdownCodeExtractor()
+        self.guardrails = guardrails or Guardrails(config_root=self.workspace)
+        self.test_runner = test_runner or PytestRunner(self.workspace)
+        self.logger = logger or JsonlRunLogger(self.log_path)
         self.results = []
-
-    def run_pytest(self, tmp_dir: Path, test_code: str) -> tuple[bool, str]:
-        (tmp_dir / "test_solution.py").write_text(test_code)
-        env = os.environ.copy()
-        env["PYTHONPATH"] = f"{self.workspace}:{tmp_dir}"
-        res = subprocess.run(
-            ["pytest", "-q", str(tmp_dir / "test_solution.py")],
-            capture_output=True,
-            text=True,
-            env=env,
-        )
-        return res.returncode == 0, (res.stdout + res.stderr).strip()
-
-    def log_turn(self, record: dict) -> None:
-        self.log_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.log_path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
 
     def run(self) -> None:
         for task in self.tasks:
@@ -55,19 +49,17 @@ class Evals:
             last_guardrails_passed = False
             last_test_out = ""
             last_errors: list[str] = []
-            guardrails = None
 
             for turn in range(1, self.max_turns + 1):
-                chat = Chat(self.api_url, self.model_name, messages, timeout=1200)
-                chat.run()
-                messages.append({"role": "assistant", "content": chat.response})
+                response = self.model_client.run(messages)
+                messages.append({"role": "assistant", "content": response})
 
-                code = extract_code(chat.response)
+                code = self.code_extractor.run(response)
                 tmp_dir = self.workspace / "tmp"
                 tmp_dir.mkdir(exist_ok=True)
                 if not code:
                     print("WARNING: empty code extracted from model response")
-                    raw = getattr(chat, "raw_response", None)
+                    raw = getattr(self.model_client, "raw_response", None)
                     (tmp_dir / "last_response.json").write_text(
                         json.dumps(raw, indent=2, ensure_ascii=False)
                     )
@@ -76,30 +68,30 @@ class Evals:
                 print(code_path)
                 code_path.write_text(code)
 
-                guardrails = Guardrails(config_root=self.workspace)
-                guardrails.run(code_path)
-                if guardrails.errors:
+                self.guardrails.errors = []
+                self.guardrails.run(code_path)
+                if self.guardrails.errors:
                     last_guardrails_passed = False
-                    last_errors = guardrails.errors
+                    last_errors = self.guardrails.errors
                     passed_tests = None
                     test_out = None
-                    feedback = guardrails.feedback()
+                    feedback = self.guardrails.feedback()
                     status = "guardrails_failed"
                 else:
                     last_guardrails_passed = True
                     last_errors = []
-                    passed_tests, test_out = self.run_pytest(tmp_dir, task["test_code"])
+                    passed_tests, test_out = self.test_runner.run(code_path, task["test_code"])
                     last_test_out = test_out
                     if passed_tests:
-                        result = guardrails.run_success(task["id"], True, turn, True, test_out)
+                        result = self.guardrails.run_success(task["id"], True, turn, True, test_out)
                         print(result)
                         self.results.append(result)
-                        self.log_turn({
+                        self.logger.run({
                             "ts": datetime.now(timezone.utc).isoformat(),
                             "task": task["id"],
                             "turn": turn,
                             "model": self.model_name,
-                            "assistant_output": chat.response,
+                            "assistant_output": response,
                             "extracted_code": code,
                             "guardrails_passed": True,
                             "guardrail_errors": [],
@@ -116,15 +108,15 @@ class Evals:
                     )
                     status = "tests_failed"
 
-                self.log_turn({
+                self.logger.run({
                     "ts": datetime.now(timezone.utc).isoformat(),
                     "task": task["id"],
                     "turn": turn,
                     "model": self.model_name,
-                    "assistant_output": chat.response,
+                    "assistant_output": response,
                     "extracted_code": code,
                     "guardrails_passed": last_guardrails_passed,
-                    "guardrail_errors": guardrails.errors,
+                    "guardrail_errors": self.guardrails.errors,
                     "pytest_passed": passed_tests,
                     "test_output": test_out,
                     "feedback": feedback,
@@ -143,5 +135,3 @@ class Evals:
                     "test_output": last_test_out,
                 }
                 self.results.append(result)
-
-        return

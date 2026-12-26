@@ -1,13 +1,16 @@
 # eval_harness
 
-Local package that runs the code-generation evals for this repo.
+Small local package that runs the code-generation evals for this repo.
 
 ## Files
 
-- `evals.py` — `Evals` class: runs tasks, calls the model, applies guardrails, and feeds failures back for retry.
-- `chat.py` — small client for the local model chat API.
-- `tasks.py` — eval task definitions and test cases.
-- `helpers.py` — extracts Python code from model responses.
+- `eval_runner.py` — Runs the eval loop: ask the model, check the code, run tests, and retry with feedback.
+- `model_client.py` — Talks to the local model API and returns the model's reply.
+- `code_extractor.py` — Pulls Python code out of the model's reply.
+- `test_runner.py` — Runs pytest on the generated code.
+- `logger.py` — Saves each turn as a JSON line in the log file.
+- `tasks.py` — Loads task config and builds the task list.
+- `.env.example` — Example task config. Copy to `.env` and edit as needed.
 
 ## Run
 
@@ -17,7 +20,7 @@ From the project root:
 python3 main.py
 ```
 
-`main.py` creates an `Evals` instance and calls `run()`. Generated code is written to `tmp/solution.py`.
+`main.py` creates an `EvalRunner` instance and calls `run()`. Generated code is written to `tmp/solution.py`.
 
 ## Logs
 

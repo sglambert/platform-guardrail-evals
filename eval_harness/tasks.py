@@ -1,16 +1,29 @@
-TASKS = [
-    {
-        "id": "fetch_active_users",
-        "prompt": (
-            "Write a Python function `get_active_user_ids(base_url: str) -> list[int]` "
-            "that fetches JSON from `f'{base_url}/users'`, filters items where `active` is True, "
-            "and returns a list of integer IDs. Return ONLY valid Python code inside ```python blocks."
-        ),
-        "test_code": """
-from solution import get_active_user_ids
+import json
+import os
+from pathlib import Path
 
-def test_get_active_user_ids():
-    assert get_active_user_ids("https://api.internal") == [1]
-""",
-    }
-]
+
+def load_task_config(env_path: Path | None = None) -> list[dict]:
+    path = env_path or Path(__file__).resolve().parent / ".env"
+    raw = os.environ.get("TASKS_JSON")
+    if not raw and path.exists():
+        for line in path.read_text().splitlines():
+            if line.startswith("TASKS_JSON="):
+                raw = line.split("=", 1)[1]
+                break
+    if not raw:
+        raise ValueError("TASKS_JSON is missing. Add it to eval_harness/.env (see eval_harness/.env.example).")
+    return json.loads(raw)
+
+
+def get_tasks(env_path: Path | None = None) -> list[dict]:
+    tasks = []
+    for task in load_task_config(env_path):
+        tasks.append(
+            {
+                "id": task["id"],
+                "prompt": task["prompt"],
+                "test_code": task["test_code"],
+            }
+        )
+    return tasks

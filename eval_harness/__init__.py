@@ -1,3 +1,3 @@
-from eval_harness.evals import Evals
+from eval_harness.eval_runner import EvalRunner
 
-__all__ = ["Evals"]
+__all__ = ["EvalRunner"]

@@ -5,7 +5,7 @@ Small eval harness for testing whether an LLM can write code that follows platfo
 ## What's here
 
 - `platform_sdk/` — installable SDK package (HTTP/DB helpers), guardrails runner, and default lint rules.
-- `eval_harness/` — local package for the eval loop (`evals.py`, `chat.py`, `tasks.py`, `helpers.py`).
+- `eval_harness/` — local package for the eval loop (`eval_runner.py`, `model_client.py`, `code_extractor.py`, `test_runner.py`, `logger.py`, `tasks.py`).
 - `main.py` — thin entrypoint that runs the eval harness.
 - `ruff.toml` / `semgrep.yaml` — editable project rule config (seeded from the SDK defaults).
 - `tmp/` — sandbox where generated `solution.py` is written (ignored by git). Per-turn logs are appended to `tmp/eval_log.jsonl`.
