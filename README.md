@@ -26,9 +26,9 @@ This installs the SDK and the lint and testing tools (`ruff`, `semgrep`, `pytest
 platform-sdk init
 ```
 
-This writes `ruff.toml` and `semgrep.yaml` to the current folder. Existing files are kept unless you pass `--force`.
+This writes `ruff.toml` and `semgrep.yaml` to the current folder and installs a local `.git/hooks/pre-commit` that runs ruff/semgrep on staged Python files. Existing files are kept unless you pass `--force`. Use `--no-hook` to skip the hook.
 
-You can edit these files to change or relax rules for your project.
+You can edit these files to change or relax rules for your project. The hook is local/bypassable (`--no-verify`), so enforce the same checks in CI.
 
 ## Run the eval
 

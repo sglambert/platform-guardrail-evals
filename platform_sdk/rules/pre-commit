@@ -1,0 +1,33 @@
+#!/bin/sh
+# Installed by `platform-sdk init`. Runs platform guardrails on staged Python files.
+# Bypass with: git commit --no-verify
+
+FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.py')
+if [ -z "$FILES" ]; then
+  exit 0
+fi
+
+RC=0
+if command -v ruff >/dev/null 2>&1; then
+  echo "Running ruff..."
+  if [ -f "ruff.toml" ]; then
+    echo "$FILES" | tr '\n' '\0' | xargs -0 ruff check --config ruff.toml || RC=1
+  else
+    echo "$FILES" | tr '\n' '\0' | xargs -0 ruff check || RC=1
+  fi
+else
+  echo "ruff not found; skipping (install platform-sdk to enable)" >&2
+fi
+
+if command -v semgrep >/dev/null 2>&1; then
+  echo "Running semgrep..."
+  if [ -f "semgrep.yaml" ]; then
+    echo "$FILES" | tr '\n' '\0' | xargs -0 semgrep --config semgrep.yaml --quiet --error || RC=1
+  else
+    echo "semgrep not found in project; skipping semgrep" >&2
+  fi
+else
+  echo "semgrep not found; skipping (install platform-sdk to enable)" >&2
+fi
+
+exit $RC

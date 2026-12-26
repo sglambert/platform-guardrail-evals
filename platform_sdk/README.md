@@ -16,9 +16,9 @@ From your project root:
 platform-sdk init
 ```
 
-This creates `ruff.toml` and `semgrep.yaml` in the current folder. If a file already exists, it is left alone. Use `--force` to replace them.
+This creates `ruff.toml` and `semgrep.yaml` in the current folder and installs a `.git/hooks/pre-commit` hook (when inside a git repo) that runs ruff/semgrep on staged Python files. If a file already exists, it is left alone. Use `--force` to replace them, or `--no-hook` to skip the hook.
 
-The copied files are yours to edit.
+The copied files are yours to edit. The hook is local (not committed) and can be bypassed with `git commit --no-verify`; run the same checks in CI as the real gate.
 
 ## Use the SDK
 
