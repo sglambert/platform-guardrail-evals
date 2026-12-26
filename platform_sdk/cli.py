@@ -3,7 +3,7 @@ import shutil
 import stat
 from pathlib import Path
 
-RULES_DIR = Path(__file__).resolve().parent / "rules"
+RULES_DIR = Path(__file__).resolve().parent / "guardrails" / "rules"
 DEFAULT_FILES = ["ruff.toml", "semgrep.yaml"]
 HOOK_NAME = "pre-commit"
 

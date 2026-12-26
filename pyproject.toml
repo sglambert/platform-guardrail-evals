@@ -25,7 +25,7 @@ include = ["platform_sdk*"]
 exclude = ["eval_harness*"]
 
 [tool.setuptools.package-data]
-platform_sdk = ["rules/*.toml", "rules/*.yaml", "rules/pre-commit"]
+platform_sdk.guardrails = ["rules/*.toml", "rules/*.yaml", "rules/pre-commit"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

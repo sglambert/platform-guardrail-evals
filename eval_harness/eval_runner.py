@@ -5,8 +5,9 @@ from pathlib import Path
 from eval_harness.code_extractor import MarkdownCodeExtractor
 from eval_harness.logger import JsonlRunLogger
 from eval_harness.model_client import ChatModelClient
+from eval_harness.report import build_success_result
 from eval_harness.test_runner import PytestRunner
-from platform_sdk.guardrails import Guardrails
+from platform_sdk.guardrails import Guardrails, format_feedback, format_issue
 
 
 class EvalRunner:
@@ -68,14 +69,13 @@ class EvalRunner:
                 print(code_path)
                 code_path.write_text(code)
 
-                self.guardrails.errors = []
-                self.guardrails.run(code_path)
-                if self.guardrails.errors:
+                issues = self.guardrails.run(code_path)
+                if issues:
                     last_guardrails_passed = False
-                    last_errors = self.guardrails.errors
+                    last_errors = [format_issue(issue) for issue in issues]
                     passed_tests = None
                     test_out = None
-                    feedback = self.guardrails.feedback()
+                    feedback = format_feedback(issues)
                     status = "guardrails_failed"
                 else:
                     last_guardrails_passed = True
@@ -83,7 +83,7 @@ class EvalRunner:
                     passed_tests, test_out = self.test_runner.run(code_path, task["test_code"])
                     last_test_out = test_out
                     if passed_tests:
-                        result = self.guardrails.run_success(task["id"], True, turn, True, test_out)
+                        result = build_success_result(task["id"], True, turn, True, test_out)
                         print(result)
                         self.results.append(result)
                         self.logger.run({
@@ -116,7 +116,7 @@ class EvalRunner:
                     "assistant_output": response,
                     "extracted_code": code,
                     "guardrails_passed": last_guardrails_passed,
-                    "guardrail_errors": self.guardrails.errors,
+                    "guardrail_errors": [format_issue(issue) for issue in issues],
                     "pytest_passed": passed_tests,
                     "test_output": test_out,
                     "feedback": feedback,

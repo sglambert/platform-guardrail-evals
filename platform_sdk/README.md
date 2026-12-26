@@ -2,6 +2,12 @@
 
 Small Python SDK used by platform code. It also ships default guardrail configs (Ruff + Semgrep).
 
+## Layout
+
+- `guardrails/` — the real check pipeline (`Check`, `RuffCheck`, `SemgrepCheck`, `CheckPipeline`, `Guardrails`, formatting) and packaged default rules in `guardrails/rules/`.
+- `capabilities/` — lightweight stand-ins (`PlatformClient`, `get_db_session`) for the eval tasks, not real platform clients.
+- `cli.py` — `platform-sdk init` for installing rules and the pre-commit hook.
+
 ## Install
 
 ```sh
@@ -23,20 +29,31 @@ The copied files are yours to edit. The hook is local (not committed) and can be
 ## Use the SDK
 
 ```python
-from platform_sdk.http import PlatformClient
+from platform_sdk.capabilities.http import PlatformClient
 
 client = PlatformClient()
 data = client.get("/users")
 ```
 
-Use the SDK instead of raw `requests`/`urllib` calls so code passes the platform checks.
+These are eval stand-ins, not real HTTP/DB clients. Use them instead of raw `requests`/`urllib`/`sqlite3` calls so code passes the platform checks.
 
 ## Guardrails
 
 ```python
-from platform_sdk.guardrails import Guardrails
+from pathlib import Path
+
+from platform_sdk.guardrails import Check, Guardrails, format_feedback, format_issue
 
 g = Guardrails()  # uses ./ruff.toml and ./semgrep.yaml, falls back to packaged defaults
-g.run(Path("tmp/solution.py"))
-print(g.errors)
+
+
+class MyCheck(Check):
+    def run(self, code_path: Path) -> list[dict]:
+        return []
+
+
+g.register(MyCheck())
+issues = g.run(Path("tmp/solution.py"))
+print([format_issue(i) for i in issues])
+print(format_feedback(issues))
 ```
